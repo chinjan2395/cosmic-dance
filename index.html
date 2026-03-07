@@ -586,10 +586,17 @@
                 orbitSpeed = 1.0;
                 
                 const angle = time * orbitSpeed;
-                himPos.set(Math.cos(angle) * orbitRadius, Math.sin(time*0.5)*2, Math.sin(angle) * orbitRadius);
-                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, Math.cos(time*0.5)*2, Math.sin(angle + Math.PI) * orbitRadius);
-            }
-            else if (progress <= 90) {
+                himPos.set(
+                    Math.cos(angle) * orbitRadius,
+                    Math.sin(time * 0.5) * 2,
+                    Math.sin(angle) * orbitRadius
+                );
+                herPos.set(
+                    Math.cos(angle + Math.PI) * orbitRadius,
+                    Math.cos(time * 0.5) * 2,
+                    Math.sin(angle + Math.PI) * orbitRadius
+                );
+            } else if (progress <= 90) {
                 // Phase 4: Tight orbit, tether
                 const p = (progress - 70) / 20;
                 orbitRadius = THREE.MathUtils.lerp(8, 3, p);
@@ -597,10 +604,17 @@
                 tetherOpacity = p;
                 
                 const angle = time * orbitSpeed;
-                himPos.set(Math.cos(angle) * orbitRadius, Math.sin(time*2)*1, Math.sin(angle) * orbitRadius);
-                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, Math.cos(time*2)*1, Math.sin(angle + Math.PI) * orbitRadius);
-            }
-            else {
+                himPos.set(
+                    Math.cos(angle) * orbitRadius,
+                    Math.sin(time * 2) * 1,
+                    Math.sin(angle) * orbitRadius
+                );
+                herPos.set(
+                    Math.cos(angle + Math.PI) * orbitRadius,
+                    Math.cos(time * 2) * 1,
+                    Math.sin(angle + Math.PI) * orbitRadius
+                );
+            } else {
                 // Phase 5: Binary system, gold
                 const p = Math.min((progress - 90) / 5, 1);
                 orbitRadius = 2.5;
