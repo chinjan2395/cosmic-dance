@@ -530,6 +530,12 @@
         let hasTriggeredBurst = false;
         const goldColor = new THREE.Color(0xffd700);
 
+        // Birth timing windows on the 0–100 timeline
+        const HIM_BIRTH_START = 0;
+        const HIM_BIRTH_END   = 5;   // blue star emerges over 0–5
+        const HER_BIRTH_START = 15;
+        const HER_BIRTH_END   = 25;  // pink star emerges over 15–25
+
         function updateScene(progress) {
             // Determine phase and update UI
             let currentPhase = phases[0];
