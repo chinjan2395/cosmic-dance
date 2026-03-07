@@ -617,7 +617,114 @@
                 }
             }
 
-            if(progress < 90) hasTriggeredBurst = false;
+            if (progress < 90) {
+                hasTriggeredBurst = false;
+            }
+
+            // --- BIRTH EXPLOSIONS (trigger as we ENTER the birth windows) ---
+
+            if (!hasHimBorn && progress >= HIM_BIRTH_START + 0.1) {
+                triggerParticleBurst(himBirthParticles, himPos.clone());
+                hasHimBorn = true;
+            }
+
+            if (!hasHerBorn && progress >= HER_BIRTH_START + 0.1) {
+                triggerParticleBurst(herBirthParticles, herPos.clone());
+                hasHerBorn = true;
+            }
+
+            // --- SMOOTH TRANSITIONS BETWEEN PHASES (position blending) ---
+
+            const blendWidth = 2;
+
+            function smoothStep(edge0, edge1, x) {
+                const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+                return t * t * (3 - 2 * t);
+            }
+
+            const himFrom = new THREE.Vector3();
+            const herFrom = new THREE.Vector3();
+            const himTo = new THREE.Vector3();
+            const herTo = new THREE.Vector3();
+
+            function getPositionsAtProgress(p, outHim, outHer) {
+                const tNow = Date.now() * 0.001;
+
+                let h = new THREE.Vector3(-40, 10, -20);
+                let r = new THREE.Vector3(40, -10, 20);
+                let radius = 15;
+                let speed = 0.5;
+
+                if (p <= 15) {
+                    const tt = p / 15;
+                    h.x = THREE.MathUtils.lerp(-40, -20, tt);
+                    h.y = THREE.MathUtils.lerp(8, 10, tt);
+                    h.z = -20;
+                } else if (p <= 50) {
+                    const pp = (p - 15) / 35;
+                    h.x = THREE.MathUtils.lerp(-20, -radius, pp);
+                    h.y = THREE.MathUtils.lerp(0, 0, pp);
+                    h.z = THREE.MathUtils.lerp(-10, 0, pp);
+
+                    r.x = THREE.MathUtils.lerp(40, radius, pp);
+                    r.y = THREE.MathUtils.lerp(-10, 0, pp);
+                    r.z = THREE.MathUtils.lerp(20, 0, pp);
+                } else if (p <= 70) {
+                    const pp = (p - 50) / 20;
+                    radius = THREE.MathUtils.lerp(15, 8, pp);
+                    speed = 1.0;
+                    const angle = tNow * speed;
+                    h.set(
+                        Math.cos(angle) * radius,
+                        Math.sin(tNow * 0.5) * 2,
+                        Math.sin(angle) * radius
+                    );
+                    r.set(
+                        Math.cos(angle + Math.PI) * radius,
+                        Math.cos(tNow * 0.5) * 2,
+                        Math.sin(angle + Math.PI) * radius
+                    );
+                } else if (p <= 90) {
+                    const pp = (p - 70) / 20;
+                    radius = THREE.MathUtils.lerp(8, 3, pp);
+                    speed = THREE.MathUtils.lerp(1.0, 3.0, pp);
+                    const angle = tNow * speed;
+                    h.set(
+                        Math.cos(angle) * radius,
+                        Math.sin(tNow * 2) * 1,
+                        Math.sin(angle) * radius
+                    );
+                    r.set(
+                        Math.cos(angle + Math.PI) * radius,
+                        Math.cos(tNow * 2) * 1,
+                        Math.sin(angle + Math.PI) * radius
+                    );
+                } else {
+                    radius = 2.5;
+                    const angle = tNow * 4.0;
+                    h.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                    r.set(Math.cos(angle + Math.PI) * radius, 0, Math.sin(angle + Math.PI) * radius);
+                }
+
+                outHim.copy(h);
+                outHer.copy(r);
+            }
+
+            const boundaries = [15, 50, 70, 90];
+            for (const b of boundaries) {
+                if (progress > b - blendWidth && progress < b + blendWidth) {
+                    const tBlend = smoothStep(b - blendWidth, b + blendWidth, progress);
+                    const prevP = b - 0.01;
+                    const nextP = b + 0.01;
+
+                    getPositionsAtProgress(prevP, himFrom, herFrom);
+                    getPositionsAtProgress(nextP, himTo, herTo);
+
+                    himPos.lerpVectors(himFrom, himTo, tBlend);
+                    herPos.lerpVectors(herFrom, herTo, tBlend);
+                    break;
+                }
+            }
 
             // Apply positions
             him.group.position.copy(himPos);
