@@ -476,14 +476,32 @@
         const descEl = document.getElementById('description');
 
         let isPlaying = false;
+
+        // Helper to safely set slider value and handle end-of-timeline behavior
+        function setSliderProgress(progress) {
+            const clamped = Math.max(0, Math.min(100, progress));
+            slider.value = String(clamped);
+
+            if (clamped >= 100) {
+                isPlaying = false;
+                playBtn.textContent = '▶';
+                playBtn.classList.remove('playing');
+            }
+        }
+
         playBtn.addEventListener('click', () => {
+            // Toggle play state
             isPlaying = !isPlaying;
+
+            // If we start playing while at the end, restart from 0
+            const current = parseFloat(slider.value) || 0;
+            if (isPlaying && current >= 100) {
+                slider.value = '0';
+            }
+
             if (isPlaying) {
-                playBtn.innerHTML = '&#10074;&#10074;'; // Pause icon
+                playBtn.innerHTML = '&#10074;&#10074;'; // pause icon
                 playBtn.classList.add('playing');
-                if (parseFloat(slider.value) >= 100) {
-                    slider.value = 0;
-                }
             } else {
                 playBtn.textContent = '▶';
                 playBtn.classList.remove('playing');
@@ -491,10 +509,13 @@
         });
 
         slider.addEventListener('input', () => {
+            // Manual scrub stops autoplay
             isPlaying = false;
             playBtn.textContent = '▶';
             playBtn.classList.remove('playing');
-            updateScene(parseFloat(slider.value));
+
+            const progress = parseFloat(slider.value) || 0;
+            updateScene(progress);
         });
 
         // --- TIMELINE LOGIC ---
