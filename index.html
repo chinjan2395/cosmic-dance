@@ -23,15 +23,14 @@
         }
         #ui-container {
             position: absolute;
-            bottom: 40px;
-            left: 50%;
-            transform: translateX(-50%);
+            top: 20px;
+            left: 20px;
             width: 90%;
-            max-width: 600px;
+            max-width: 420px;
             z-index: 10;
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 10px;
         }
         .glass-panel {
             background: rgba(20, 20, 30, 0.4);
@@ -39,7 +38,7 @@
             -webkit-backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.15);
             border-radius: 16px;
-            padding: 24px;
+            padding: 15px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
             text-align: center;
             transition: all 0.3s ease;
@@ -264,6 +263,12 @@
         scene.add(him.group);
         scene.add(her.group);
 
+        // Initially hide both stars; they'll appear after their birth explosions
+        him.group.visible = false;
+        her.group.visible = false;
+        him.group.scale.set(0.001, 0.001, 0.001);
+        her.group.scale.set(0.001, 0.001, 0.001);
+
         // --- TRAILS ---
         const maxTrailPoints = 150;
         function createTrail(colorHex) {
@@ -315,6 +320,94 @@
         });
         const tether = new THREE.Line(tetherGeo, tetherMat);
         scene.add(tether);
+
+        // --- PARTICLE SYSTEM (REUSABLE) ---
+        function createParticleSystem(colorHex) {
+            const particleGeo = new THREE.BufferGeometry();
+            const particleCount = 300;
+            const particlePos = new Float32Array(particleCount * 3);
+            const particleVel = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                particlePos[i * 3] = 0;
+                particlePos[i * 3 + 1] = 0;
+                particlePos[i * 3 + 2] = 0;
+
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos((Math.random() * 2) - 1);
+                const speed = Math.random() * 0.8 + 0.2;
+
+                particleVel.push({
+                    x: Math.sin(phi) * Math.cos(theta) * speed,
+                    y: Math.sin(phi) * Math.sin(theta) * speed,
+                    z: Math.cos(phi) * speed
+                });
+            }
+
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+            const particleMat = new THREE.PointsMaterial({
+                color: colorHex,
+                size: 1.2,
+                transparent: true,
+                opacity: 0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const points = new THREE.Points(particleGeo, particleMat);
+            scene.add(points);
+
+            return {
+                points,
+                material: particleMat,
+                velocities: particleVel,
+                count: particleCount,
+                age: 0,
+                active: false
+            };
+        }
+
+        function triggerParticleBurst(system, centerPos) {
+            system.active = true;
+            system.age = 0;
+            system.material.opacity = 1;
+
+            const positions = system.points.geometry.attributes.position.array;
+            for (let i = 0; i < system.count; i++) {
+                positions[i * 3] = centerPos.x;
+                positions[i * 3 + 1] = centerPos.y;
+                positions[i * 3 + 2] = centerPos.z;
+            }
+            system.points.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function updateParticleSystem(system, delta) {
+            if (!system.active) return;
+
+            system.age += delta;
+            const positions = system.points.geometry.attributes.position.array;
+
+            for (let i = 0; i < system.count; i++) {
+                positions[i * 3]     += system.velocities[i].x;
+                positions[i * 3 + 1] += system.velocities[i].y;
+                positions[i * 3 + 2] += system.velocities[i].z;
+            }
+
+            system.points.geometry.attributes.position.needsUpdate = true;
+            system.material.opacity = Math.max(0, 1 - (system.age / 2.5));
+
+            if (system.age > 2.5) {
+                system.active = false;
+            }
+        }
+
+        // Create separate particle systems:
+        const himBirthParticles = createParticleSystem(0x4488ff);   // blue explosion
+        const herBirthParticles = createParticleSystem(0xff44aa);   // pink explosion
+        const mergeParticles    = createParticleSystem(0xffd700);   // final golden merge
+
+        let hasHimBorn = false;
+        let hasHerBorn = false;
 
         // --- PARTICLES ---
         const particleGeo = new THREE.BufferGeometry();
@@ -383,14 +476,32 @@
         const descEl = document.getElementById('description');
 
         let isPlaying = false;
+
+        // Helper to safely set slider value and handle end-of-timeline behavior
+        function setSliderProgress(progress) {
+            const clamped = Math.max(0, Math.min(100, progress));
+            slider.value = String(clamped);
+
+            if (clamped >= 100) {
+                isPlaying = false;
+                playBtn.textContent = '▶';
+                playBtn.classList.remove('playing');
+            }
+        }
+
         playBtn.addEventListener('click', () => {
+            // Toggle play state
             isPlaying = !isPlaying;
+
+            // If we start playing while at the end, restart from 0
+            const current = parseFloat(slider.value) || 0;
+            if (isPlaying && current >= 100) {
+                slider.value = '0';
+            }
+
             if (isPlaying) {
-                playBtn.innerHTML = '&#10074;&#10074;'; // Pause icon
+                playBtn.innerHTML = '&#10074;&#10074;'; // pause icon
                 playBtn.classList.add('playing');
-                if (parseFloat(slider.value) >= 100) {
-                    slider.value = 0;
-                }
             } else {
                 playBtn.textContent = '▶';
                 playBtn.classList.remove('playing');
@@ -398,10 +509,13 @@
         });
 
         slider.addEventListener('input', () => {
+            // Manual scrub stops autoplay
             isPlaying = false;
             playBtn.textContent = '▶';
             playBtn.classList.remove('playing');
-            updateScene(parseFloat(slider.value));
+
+            const progress = parseFloat(slider.value) || 0;
+            updateScene(progress);
         });
 
         // --- TIMELINE LOGIC ---
@@ -415,6 +529,12 @@
 
         let hasTriggeredBurst = false;
         const goldColor = new THREE.Color(0xffd700);
+
+        // Birth timing windows on the 0–100 timeline
+        const HIM_BIRTH_START = 0;
+        const HIM_BIRTH_END   = 5;   // blue star emerges over 0–5
+        const HER_BIRTH_START = 15;
+        const HER_BIRTH_END   = 25;  // pink star emerges over 15–25
 
         function updateScene(progress) {
             // Determine phase and update UI
@@ -440,14 +560,15 @@
             let tetherOpacity = 0;
             let colorBlend = 0;
 
-            her.group.visible = progress > 5;
+            // --- PHASE LOGIC (positions, tether, colors) ---
 
             if (progress <= 15) {
-                // Phase 1: Him drifting
-                himPos.x = THREE.MathUtils.lerp(-40, -20, progress / 15);
-                himPos.y = Math.sin(time) * 2;
-            } 
-            else if (progress <= 50) {
+                // Phase 1: Him drifting (calm)
+                const t = progress / 15;
+                himPos.x = THREE.MathUtils.lerp(-40, -20, t);
+                himPos.y = THREE.MathUtils.lerp(8, 10, t);
+                himPos.z = -20;
+            } else if (progress <= 50) {
                 // Phase 2: Both drifting to center
                 const p = (progress - 15) / 35;
                 himPos.x = THREE.MathUtils.lerp(-20, -orbitRadius, p);
@@ -465,10 +586,17 @@
                 orbitSpeed = 1.0;
                 
                 const angle = time * orbitSpeed;
-                himPos.set(Math.cos(angle) * orbitRadius, Math.sin(time*0.5)*2, Math.sin(angle) * orbitRadius);
-                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, Math.cos(time*0.5)*2, Math.sin(angle + Math.PI) * orbitRadius);
-            }
-            else if (progress <= 90) {
+                himPos.set(
+                    Math.cos(angle) * orbitRadius,
+                    Math.sin(time * 0.5) * 2,
+                    Math.sin(angle) * orbitRadius
+                );
+                herPos.set(
+                    Math.cos(angle + Math.PI) * orbitRadius,
+                    Math.cos(time * 0.5) * 2,
+                    Math.sin(angle + Math.PI) * orbitRadius
+                );
+            } else if (progress <= 90) {
                 // Phase 4: Tight orbit, tether
                 const p = (progress - 70) / 20;
                 orbitRadius = THREE.MathUtils.lerp(8, 3, p);
@@ -476,10 +604,17 @@
                 tetherOpacity = p;
                 
                 const angle = time * orbitSpeed;
-                himPos.set(Math.cos(angle) * orbitRadius, Math.sin(time*2)*1, Math.sin(angle) * orbitRadius);
-                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, Math.cos(time*2)*1, Math.sin(angle + Math.PI) * orbitRadius);
-            }
-            else {
+                himPos.set(
+                    Math.cos(angle) * orbitRadius,
+                    Math.sin(time * 2) * 1,
+                    Math.sin(angle) * orbitRadius
+                );
+                herPos.set(
+                    Math.cos(angle + Math.PI) * orbitRadius,
+                    Math.cos(time * 2) * 1,
+                    Math.sin(angle + Math.PI) * orbitRadius
+                );
+            } else {
                 // Phase 5: Binary system, gold
                 const p = Math.min((progress - 90) / 5, 1);
                 orbitRadius = 2.5;
@@ -488,22 +623,158 @@
                 colorBlend = p;
                 
                 const angle = time * orbitSpeed;
-                himPos.set(Math.cos(angle) * orbitRadius, 0, Math.sin(angle) * orbitRadius);
-                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, 0, Math.sin(angle + Math.PI) * orbitRadius);
+                himPos.set(
+                    Math.cos(angle) * orbitRadius,
+                    0,
+                    Math.sin(angle) * orbitRadius
+                );
+                herPos.set(
+                    Math.cos(angle + Math.PI) * orbitRadius,
+                    0,
+                    Math.sin(angle + Math.PI) * orbitRadius
+                );
 
-                if(!hasTriggeredBurst && progress >= 90) {
-                    triggerParticles(new THREE.Vector3(0,0,0));
+                // Final golden merge explosion (once)
+                if (!hasTriggeredBurst && progress >= 90) {
+                    triggerParticleBurst(mergeParticles, new THREE.Vector3(0, 0, 0));
                     hasTriggeredBurst = true;
                 }
             }
 
-            if(progress < 90) hasTriggeredBurst = false;
+            if (progress < 90) {
+                hasTriggeredBurst = false;
+            }
+
+            // --- BIRTH EXPLOSIONS (trigger as we ENTER the birth windows) ---
+
+            if (!hasHimBorn && progress >= HIM_BIRTH_START + 0.1) {
+                triggerParticleBurst(himBirthParticles, himPos.clone());
+                hasHimBorn = true;
+            }
+
+            if (!hasHerBorn && progress >= HER_BIRTH_START + 0.1) {
+                triggerParticleBurst(herBirthParticles, herPos.clone());
+                hasHerBorn = true;
+            }
+
+            // --- SMOOTH TRANSITIONS BETWEEN PHASES (position blending) ---
+
+            const blendWidth = 2;
+
+            function smoothStep(edge0, edge1, x) {
+                const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+                return t * t * (3 - 2 * t);
+            }
+
+            const himFrom = new THREE.Vector3();
+            const herFrom = new THREE.Vector3();
+            const himTo = new THREE.Vector3();
+            const herTo = new THREE.Vector3();
+
+            function getPositionsAtProgress(p, outHim, outHer) {
+                const tNow = Date.now() * 0.001;
+
+                let h = new THREE.Vector3(-40, 10, -20);
+                let r = new THREE.Vector3(40, -10, 20);
+                let radius = 15;
+                let speed = 0.5;
+
+                if (p <= 15) {
+                    const tt = p / 15;
+                    h.x = THREE.MathUtils.lerp(-40, -20, tt);
+                    h.y = THREE.MathUtils.lerp(8, 10, tt);
+                    h.z = -20;
+                } else if (p <= 50) {
+                    const pp = (p - 15) / 35;
+                    h.x = THREE.MathUtils.lerp(-20, -radius, pp);
+                    h.y = THREE.MathUtils.lerp(0, 0, pp);
+                    h.z = THREE.MathUtils.lerp(-10, 0, pp);
+
+                    r.x = THREE.MathUtils.lerp(40, radius, pp);
+                    r.y = THREE.MathUtils.lerp(-10, 0, pp);
+                    r.z = THREE.MathUtils.lerp(20, 0, pp);
+                } else if (p <= 70) {
+                    const pp = (p - 50) / 20;
+                    radius = THREE.MathUtils.lerp(15, 8, pp);
+                    speed = 1.0;
+                    const angle = tNow * speed;
+                    h.set(
+                        Math.cos(angle) * radius,
+                        Math.sin(tNow * 0.5) * 2,
+                        Math.sin(angle) * radius
+                    );
+                    r.set(
+                        Math.cos(angle + Math.PI) * radius,
+                        Math.cos(tNow * 0.5) * 2,
+                        Math.sin(angle + Math.PI) * radius
+                    );
+                } else if (p <= 90) {
+                    const pp = (p - 70) / 20;
+                    radius = THREE.MathUtils.lerp(8, 3, pp);
+                    speed = THREE.MathUtils.lerp(1.0, 3.0, pp);
+                    const angle = tNow * speed;
+                    h.set(
+                        Math.cos(angle) * radius,
+                        Math.sin(tNow * 2) * 1,
+                        Math.sin(angle) * radius
+                    );
+                    r.set(
+                        Math.cos(angle + Math.PI) * radius,
+                        Math.cos(tNow * 2) * 1,
+                        Math.sin(angle + Math.PI) * radius
+                    );
+                } else {
+                    radius = 2.5;
+                    const angle = tNow * 4.0;
+                    h.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                    r.set(Math.cos(angle + Math.PI) * radius, 0, Math.sin(angle + Math.PI) * radius);
+                }
+
+                outHim.copy(h);
+                outHer.copy(r);
+            }
+
+            const boundaries = [15, 50, 70, 90];
+            for (const b of boundaries) {
+                if (progress > b - blendWidth && progress < b + blendWidth) {
+                    const tBlend = smoothStep(b - blendWidth, b + blendWidth, progress);
+                    const prevP = b - 0.01;
+                    const nextP = b + 0.01;
+
+                    getPositionsAtProgress(prevP, himFrom, herFrom);
+                    getPositionsAtProgress(nextP, himTo, herTo);
+
+                    himPos.lerpVectors(himFrom, himTo, tBlend);
+                    herPos.lerpVectors(herFrom, herTo, tBlend);
+                    break;
+                }
+            }
 
             // Apply positions
             him.group.position.copy(himPos);
             her.group.position.copy(herPos);
 
-            // Update tether
+            // --- BIRTH VISIBILITY & SCALE (stars appear from explosions) ---
+
+            function birthFactor(p, start, end) {
+                const t = (p - start) / (end - start);
+                return THREE.MathUtils.clamp(t, 0, 1);
+            }
+
+            const himBirth = birthFactor(progress, HIM_BIRTH_START, HIM_BIRTH_END);
+            const herBirth = birthFactor(progress, HER_BIRTH_START, HER_BIRTH_END);
+
+            // Only visible once the birth has begun
+            him.group.visible = himBirth > 0.15; // small delay so explosion leads
+            her.group.visible = herBirth > 0.15;
+
+            const himScale = THREE.MathUtils.lerp(0.001, 1, himBirth);
+            const herScale = THREE.MathUtils.lerp(0.001, 1, herBirth);
+            him.group.scale.set(himScale, himScale, himScale);
+            her.group.scale.set(herScale, herScale, herScale);
+
+            // --- TETHER & COLORS ---
+
             tetherMat.opacity = tetherOpacity;
             const tPos = tether.geometry.attributes.position.array;
             tPos[0] = himPos.x; tPos[1] = himPos.y; tPos[2] = himPos.z;
@@ -524,9 +795,14 @@
             her.light.color = curHerColor;
             herTrail.line.material.color = curHerColor;
 
-            // Update trails (only if moving significantly)
-            updateTrail(himTrail, himPos);
-            if(her.group.visible) updateTrail(herTrail, herPos);
+            // --- TRAILS (only after birth) ---
+
+            if (himBirth > 0.2) {
+                updateTrail(himTrail, himPos);
+            }
+            if (herBirth > 0.2) {
+                updateTrail(herTrail, herPos);
+            }
         }
 
         // --- ANIMATION LOOP ---
@@ -535,19 +811,30 @@
             requestAnimationFrame(animate);
             
             const delta = clock.getDelta();
-            
-            if(isPlaying) {
-                slider.value = Math.min(parseFloat(slider.value) + delta * 5, 100);
-                if(slider.value >= 100) {
+
+            if (isPlaying) {
+                const speed = 10;
+                const current = parseFloat(slider.value) || 0;
+                const next = current + delta * speed;
+
+                const clamped = Math.min(next, 100);
+                slider.value = String(clamped);
+
+                if (clamped >= 100) {
                     isPlaying = false;
                     playBtn.textContent = '▶';
                     playBtn.classList.remove('playing');
                 }
             }
 
-            updateScene(parseFloat(slider.value));
-            updateParticles();
-            
+            const progress = parseFloat(slider.value) || 0;
+            updateScene(progress);
+
+            // Update all particle systems
+            updateParticleSystem(himBirthParticles, delta);
+            updateParticleSystem(herBirthParticles, delta);
+            updateParticleSystem(mergeParticles, delta);
+
             // Rotate background stars
             starMesh.rotation.y += 0.0005;
             starMesh.rotation.x += 0.0002;
