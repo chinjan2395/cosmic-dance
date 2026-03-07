@@ -263,6 +263,12 @@
         scene.add(him.group);
         scene.add(her.group);
 
+        // Initially hide both stars; they'll appear after their birth explosions
+        him.group.visible = false;
+        her.group.visible = false;
+        him.group.scale.set(0.001, 0.001, 0.001);
+        her.group.scale.set(0.001, 0.001, 0.001);
+
         // --- TRAILS ---
         const maxTrailPoints = 150;
         function createTrail(colorHex) {
