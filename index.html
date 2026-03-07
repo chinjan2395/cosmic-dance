@@ -560,14 +560,15 @@
             let tetherOpacity = 0;
             let colorBlend = 0;
 
-            her.group.visible = progress > 5;
+            // --- PHASE LOGIC (positions, tether, colors) ---
 
             if (progress <= 15) {
-                // Phase 1: Him drifting
-                himPos.x = THREE.MathUtils.lerp(-40, -20, progress / 15);
-                himPos.y = Math.sin(time) * 2;
-            } 
-            else if (progress <= 50) {
+                // Phase 1: Him drifting (calm)
+                const t = progress / 15;
+                himPos.x = THREE.MathUtils.lerp(-40, -20, t);
+                himPos.y = THREE.MathUtils.lerp(8, 10, t);
+                himPos.z = -20;
+            } else if (progress <= 50) {
                 // Phase 2: Both drifting to center
                 const p = (progress - 15) / 35;
                 himPos.x = THREE.MathUtils.lerp(-20, -orbitRadius, p);
