@@ -730,7 +730,27 @@
             him.group.position.copy(himPos);
             her.group.position.copy(herPos);
 
-            // Update tether
+            // --- BIRTH VISIBILITY & SCALE (stars appear from explosions) ---
+
+            function birthFactor(p, start, end) {
+                const t = (p - start) / (end - start);
+                return THREE.MathUtils.clamp(t, 0, 1);
+            }
+
+            const himBirth = birthFactor(progress, HIM_BIRTH_START, HIM_BIRTH_END);
+            const herBirth = birthFactor(progress, HER_BIRTH_START, HER_BIRTH_END);
+
+            // Only visible once the birth has begun
+            him.group.visible = himBirth > 0.15; // small delay so explosion leads
+            her.group.visible = herBirth > 0.15;
+
+            const himScale = THREE.MathUtils.lerp(0.001, 1, himBirth);
+            const herScale = THREE.MathUtils.lerp(0.001, 1, herBirth);
+            him.group.scale.set(himScale, himScale, himScale);
+            her.group.scale.set(herScale, herScale, herScale);
+
+            // --- TETHER & COLORS ---
+
             tetherMat.opacity = tetherOpacity;
             const tPos = tether.geometry.attributes.position.array;
             tPos[0] = himPos.x; tPos[1] = himPos.y; tPos[2] = himPos.z;
