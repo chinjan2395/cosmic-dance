@@ -771,9 +771,14 @@
             her.light.color = curHerColor;
             herTrail.line.material.color = curHerColor;
 
-            // Update trails (only if moving significantly)
-            updateTrail(himTrail, himPos);
-            if(her.group.visible) updateTrail(herTrail, herPos);
+            // --- TRAILS (only after birth) ---
+
+            if (himBirth > 0.2) {
+                updateTrail(himTrail, himPos);
+            }
+            if (herBirth > 0.2) {
+                updateTrail(herTrail, herPos);
+            }
         }
 
         // --- ANIMATION LOOP ---
