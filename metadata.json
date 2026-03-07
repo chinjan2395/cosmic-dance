@@ -1,0 +1,5 @@
+{
+  "name": "A Cosmic Dance",
+  "description": "A romantic, interactive 3D web visualization telling the story of a relationship using Three.js.",
+  "requestFramePermissions": []
+}

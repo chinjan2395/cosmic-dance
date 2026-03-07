@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Cosmic Dance</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #030305;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #ui-container {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .glass-panel {
+            background: rgba(20, 20, 30, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: 1.8rem;
+            font-weight: 300;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            text-shadow: 0 2px 10px rgba(255,255,255,0.2);
+        }
+        h2 {
+            margin: 0 0 12px 0;
+            font-size: 1.1rem;
+            color: #b0b0b0;
+            font-weight: 400;
+            letter-spacing: 1px;
+        }
+        p {
+            margin: 0;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #e0e0e0;
+        }
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(20, 20, 30, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 50px;
+            padding: 12px 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+            font-size: 1.2rem;
+            padding-left: 4px; /* visual center for play icon */
+        }
+        button.playing {
+            padding-left: 0;
+        }
+        button:hover {
+            background: rgba(255, 255, 255, 0.25);
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255,255,255,0.2);
+        }
+        input[type=range] {
+            flex-grow: 1;
+            -webkit-appearance: none;
+            background: transparent;
+            height: 24px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 0 15px rgba(255,255,255,0.8);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+    </style>
+    <!-- Import maps polyfill -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <div id="ui-container">
+        <div class="glass-panel" id="info-panel">
+            <h1 id="chapter-title">A Cosmic Dance</h1>
+            <h2 id="date-display">March 2, 1995</h2>
+            <p id="description">A blue star is born, drifting alone in the vast cosmos.</p>
+        </div>
+        
+        <div class="controls">
+            <button id="play-btn">▶</button>
+            <input type="range" id="timeline" min="0" max="100" value="0" step="0.1">
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- SCENE SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x030305, 0.003);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 30, 70);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 200;
+        controls.minDistance = 10;
+
+        // --- ENVIRONMENT ---
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 6000;
+        const posArray = new Float32Array(starsCount * 3);
+        const colorsArray = new Float32Array(starsCount * 3);
+        
+        for(let i = 0; i < starsCount * 3; i+=3) {
+            posArray[i] = (Math.random() - 0.5) * 500;
+            posArray[i+1] = (Math.random() - 0.5) * 500;
+            posArray[i+2] = (Math.random() - 0.5) * 500;
+            
+            // Subtle color variations for background stars
+            const mix = Math.random();
+            const color = new THREE.Color();
+            if(mix > 0.8) color.setHex(0xaaaaff);
+            else if(mix > 0.6) color.setHex(0xffaaaa);
+            else color.setHex(0xffffff);
+            
+            colorsArray[i] = color.r;
+            colorsArray[i+1] = color.g;
+            colorsArray[i+2] = color.b;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        starsGeometry.setAttribute('color', new THREE.BufferAttribute(colorsArray, 3));
+        
+        const starsMaterial = new THREE.PointsMaterial({
+            size: 0.6,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.8,
+            sizeAttenuation: true
+        });
+        const starMesh = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(starMesh);
+
+        // --- STAR CREATION HELPER ---
+        function createStar(colorHex) {
+            const group = new THREE.Group();
+            
+            // Core
+            const coreGeo = new THREE.SphereGeometry(0.8, 32, 32);
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            group.add(core);
+
+            // Inner Glow
+            const glowGeo = new THREE.SphereGeometry(1.6, 32, 32);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: 0.7,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            group.add(glow);
+
+            // Outer Aura
+            const auraGeo = new THREE.SphereGeometry(3.5, 32, 32);
+            const auraMat = new THREE.MeshBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: 0.25,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const aura = new THREE.Mesh(auraGeo, auraMat);
+            group.add(aura);
+
+            // Light
+            const light = new THREE.PointLight(colorHex, 3, 60);
+            group.add(light);
+
+            return { group, core, glow, aura, light, baseColor: new THREE.Color(colorHex) };
+        }
+
+        // --- THE STARS ---
+        const him = createStar(0x4488ff); // Blue
+        const her = createStar(0xff44aa); // Pink
+        scene.add(him.group);
+        scene.add(her.group);
+
+        // --- TRAILS ---
+        const maxTrailPoints = 150;
+        function createTrail(colorHex) {
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(maxTrailPoints * 3);
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const material = new THREE.LineBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: 0.4,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const line = new THREE.Line(geometry, material);
+            scene.add(line);
+            return { line, positions, count: 0 };
+        }
+        const himTrail = createTrail(0x4488ff);
+        const herTrail = createTrail(0xff44aa);
+
+        function updateTrail(trail, position) {
+            const positions = trail.positions;
+            // Shift points
+            for (let i = maxTrailPoints - 1; i > 0; i--) {
+                positions[i * 3] = positions[(i - 1) * 3];
+                positions[i * 3 + 1] = positions[(i - 1) * 3 + 1];
+                positions[i * 3 + 2] = positions[(i - 1) * 3 + 2];
+            }
+            // Add new point
+            positions[0] = position.x;
+            positions[1] = position.y;
+            positions[2] = position.z;
+            
+            trail.count = Math.min(trail.count + 1, maxTrailPoints);
+            trail.line.geometry.setDrawRange(0, trail.count);
+            trail.line.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // --- TETHER ---
+        const tetherGeo = new THREE.BufferGeometry();
+        const tetherPos = new Float32Array(6);
+        tetherGeo.setAttribute('position', new THREE.BufferAttribute(tetherPos, 3));
+        const tetherMat = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const tether = new THREE.Line(tetherGeo, tetherMat);
+        scene.add(tether);
+
+        // --- PARTICLES ---
+        const particleGeo = new THREE.BufferGeometry();
+        const particleCount = 300;
+        const particlePos = new Float32Array(particleCount * 3);
+        const particleVel = [];
+        for(let i=0; i<particleCount; i++) {
+            particlePos[i*3] = 0;
+            particlePos[i*3+1] = 0;
+            particlePos[i*3+2] = 0;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+            const speed = Math.random() * 0.8 + 0.2;
+            particleVel.push({
+                x: Math.sin(phi) * Math.cos(theta) * speed,
+                y: Math.sin(phi) * Math.sin(theta) * speed,
+                z: Math.cos(phi) * speed
+            });
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+        const particleMat = new THREE.PointsMaterial({
+            color: 0xffd700,
+            size: 1.2,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+        let particlesActive = false;
+        let particleAge = 0;
+
+        function triggerParticles(centerPos) {
+            particlesActive = true;
+            particleAge = 0;
+            particleMat.opacity = 1;
+            const positions = particles.geometry.attributes.position.array;
+            for(let i=0; i<particleCount; i++) {
+                positions[i*3] = centerPos.x;
+                positions[i*3+1] = centerPos.y;
+                positions[i*3+2] = centerPos.z;
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function updateParticles() {
+            if(!particlesActive) return;
+            particleAge += 0.016;
+            const positions = particles.geometry.attributes.position.array;
+            for(let i=0; i<particleCount; i++) {
+                positions[i*3] += particleVel[i].x;
+                positions[i*3+1] += particleVel[i].y;
+                positions[i*3+2] += particleVel[i].z;
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+            particleMat.opacity = Math.max(0, 1 - (particleAge / 2.5));
+            if(particleAge > 2.5) particlesActive = false;
+        }
+
+        // --- UI ELEMENTS ---
+        const slider = document.getElementById('timeline');
+        const playBtn = document.getElementById('play-btn');
+        const titleEl = document.getElementById('chapter-title');
+        const dateEl = document.getElementById('date-display');
+        const descEl = document.getElementById('description');
+
+        let isPlaying = false;
+        playBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                playBtn.innerHTML = '&#10074;&#10074;'; // Pause icon
+                playBtn.classList.add('playing');
+                if (parseFloat(slider.value) >= 100) {
+                    slider.value = 0;
+                }
+            } else {
+                playBtn.textContent = '▶';
+                playBtn.classList.remove('playing');
+            }
+        });
+
+        slider.addEventListener('input', () => {
+            isPlaying = false;
+            playBtn.textContent = '▶';
+            playBtn.classList.remove('playing');
+            updateScene(parseFloat(slider.value));
+        });
+
+        // --- TIMELINE LOGIC ---
+        const phases = [
+            { limit: 15, title: "The Beginning", date: "1995 - 2000", desc: "A blue star is born, drifting alone in the vast cosmos." },
+            { limit: 50, title: "Distant Lights", date: "2000 - 2025", desc: "A pink star appears. Across space and time, they slowly drift towards each other." },
+            { limit: 70, title: "First Met", date: "February 15, 2025", desc: "Their paths cross. A cosmic dance begins as they enter a wide orbit." },
+            { limit: 90, title: "Engaged", date: "June 1, 2025", desc: "The orbit tightens. A glowing tether of promise connects them." },
+            { limit: 100, title: "Married", date: "February 19, 2026 & Beyond", desc: "Two stars merge into a radiant golden binary system, dancing forever." }
+        ];
+
+        let hasTriggeredBurst = false;
+        const goldColor = new THREE.Color(0xffd700);
+
+        function updateScene(progress) {
+            // Determine phase and update UI
+            let currentPhase = phases[0];
+            for(let p of phases) {
+                if(progress <= p.limit) {
+                    currentPhase = p;
+                    break;
+                }
+            }
+            titleEl.textContent = currentPhase.title;
+            dateEl.textContent = currentPhase.date;
+            descEl.textContent = currentPhase.desc;
+
+            const time = Date.now() * 0.001;
+            
+            // Base positions
+            let himPos = new THREE.Vector3(-40, 10, -20);
+            let herPos = new THREE.Vector3(40, -10, 20);
+            
+            let orbitRadius = 15;
+            let orbitSpeed = 0.5;
+            let tetherOpacity = 0;
+            let colorBlend = 0;
+
+            her.group.visible = progress > 5;
+
+            if (progress <= 15) {
+                // Phase 1: Him drifting
+                himPos.x = THREE.MathUtils.lerp(-40, -20, progress / 15);
+                himPos.y = Math.sin(time) * 2;
+            } 
+            else if (progress <= 50) {
+                // Phase 2: Both drifting to center
+                const p = (progress - 15) / 35;
+                himPos.x = THREE.MathUtils.lerp(-20, -orbitRadius, p);
+                himPos.y = THREE.MathUtils.lerp(0, 0, p);
+                himPos.z = THREE.MathUtils.lerp(-10, 0, p);
+                
+                herPos.x = THREE.MathUtils.lerp(40, orbitRadius, p);
+                herPos.y = THREE.MathUtils.lerp(-10, 0, p);
+                herPos.z = THREE.MathUtils.lerp(20, 0, p);
+            }
+            else if (progress <= 70) {
+                // Phase 3: Wide orbit
+                const p = (progress - 50) / 20;
+                orbitRadius = THREE.MathUtils.lerp(15, 8, p);
+                orbitSpeed = 1.0;
+                
+                const angle = time * orbitSpeed;
+                himPos.set(Math.cos(angle) * orbitRadius, Math.sin(time*0.5)*2, Math.sin(angle) * orbitRadius);
+                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, Math.cos(time*0.5)*2, Math.sin(angle + Math.PI) * orbitRadius);
+            }
+            else if (progress <= 90) {
+                // Phase 4: Tight orbit, tether
+                const p = (progress - 70) / 20;
+                orbitRadius = THREE.MathUtils.lerp(8, 3, p);
+                orbitSpeed = THREE.MathUtils.lerp(1.0, 3.0, p);
+                tetherOpacity = p;
+                
+                const angle = time * orbitSpeed;
+                himPos.set(Math.cos(angle) * orbitRadius, Math.sin(time*2)*1, Math.sin(angle) * orbitRadius);
+                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, Math.cos(time*2)*1, Math.sin(angle + Math.PI) * orbitRadius);
+            }
+            else {
+                // Phase 5: Binary system, gold
+                const p = Math.min((progress - 90) / 5, 1);
+                orbitRadius = 2.5;
+                orbitSpeed = 4.0;
+                tetherOpacity = 1;
+                colorBlend = p;
+                
+                const angle = time * orbitSpeed;
+                himPos.set(Math.cos(angle) * orbitRadius, 0, Math.sin(angle) * orbitRadius);
+                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, 0, Math.sin(angle + Math.PI) * orbitRadius);
+
+                if(!hasTriggeredBurst && progress >= 90) {
+                    triggerParticles(new THREE.Vector3(0,0,0));
+                    hasTriggeredBurst = true;
+                }
+            }
+
+            if(progress < 90) hasTriggeredBurst = false;
+
+            // Apply positions
+            him.group.position.copy(himPos);
+            her.group.position.copy(herPos);
+
+            // Update tether
+            tetherMat.opacity = tetherOpacity;
+            const tPos = tether.geometry.attributes.position.array;
+            tPos[0] = himPos.x; tPos[1] = himPos.y; tPos[2] = himPos.z;
+            tPos[3] = herPos.x; tPos[4] = herPos.y; tPos[5] = herPos.z;
+            tether.geometry.attributes.position.needsUpdate = true;
+
+            // Update colors
+            const curHimColor = him.baseColor.clone().lerp(goldColor, colorBlend);
+            const curHerColor = her.baseColor.clone().lerp(goldColor, colorBlend);
+            
+            him.glow.material.color = curHimColor;
+            him.aura.material.color = curHimColor;
+            him.light.color = curHimColor;
+            himTrail.line.material.color = curHimColor;
+
+            her.glow.material.color = curHerColor;
+            her.aura.material.color = curHerColor;
+            her.light.color = curHerColor;
+            herTrail.line.material.color = curHerColor;
+
+            // Update trails (only if moving significantly)
+            updateTrail(himTrail, himPos);
+            if(her.group.visible) updateTrail(herTrail, herPos);
+        }
+
+        // --- ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const delta = clock.getDelta();
+            
+            if(isPlaying) {
+                slider.value = Math.min(parseFloat(slider.value) + delta * 5, 100);
+                if(slider.value >= 100) {
+                    isPlaying = false;
+                    playBtn.textContent = '▶';
+                    playBtn.classList.remove('playing');
+                }
+            }
+
+            updateScene(parseFloat(slider.value));
+            updateParticles();
+            
+            // Rotate background stars
+            starMesh.rotation.y += 0.0005;
+            starMesh.rotation.x += 0.0002;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- RESIZE HANDLER ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        updateScene(0);
+        animate();
+    </script>
+</body>
+</html>
