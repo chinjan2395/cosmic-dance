@@ -782,10 +782,16 @@
             requestAnimationFrame(animate);
             
             const delta = clock.getDelta();
-            
-            if(isPlaying) {
-                slider.value = Math.min(parseFloat(slider.value) + delta * 5, 100);
-                if(slider.value >= 100) {
+
+            if (isPlaying) {
+                const speed = 10;
+                const current = parseFloat(slider.value) || 0;
+                const next = current + delta * speed;
+
+                const clamped = Math.min(next, 100);
+                slider.value = String(clamped);
+
+                if (clamped >= 100) {
                     isPlaying = false;
                     playBtn.textContent = '▶';
                     playBtn.classList.remove('playing');
