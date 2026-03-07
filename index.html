@@ -608,11 +608,20 @@
                 colorBlend = p;
                 
                 const angle = time * orbitSpeed;
-                himPos.set(Math.cos(angle) * orbitRadius, 0, Math.sin(angle) * orbitRadius);
-                herPos.set(Math.cos(angle + Math.PI) * orbitRadius, 0, Math.sin(angle + Math.PI) * orbitRadius);
+                himPos.set(
+                    Math.cos(angle) * orbitRadius,
+                    0,
+                    Math.sin(angle) * orbitRadius
+                );
+                herPos.set(
+                    Math.cos(angle + Math.PI) * orbitRadius,
+                    0,
+                    Math.sin(angle + Math.PI) * orbitRadius
+                );
 
-                if(!hasTriggeredBurst && progress >= 90) {
-                    triggerParticles(new THREE.Vector3(0,0,0));
+                // Final golden merge explosion (once)
+                if (!hasTriggeredBurst && progress >= 90) {
+                    triggerParticleBurst(mergeParticles, new THREE.Vector3(0, 0, 0));
                     hasTriggeredBurst = true;
                 }
             }
