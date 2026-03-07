@@ -665,9 +665,14 @@
                 }
             }
 
-            updateScene(parseFloat(slider.value));
-            updateParticles();
-            
+            const progress = parseFloat(slider.value) || 0;
+            updateScene(progress);
+
+            // Update all particle systems
+            updateParticleSystem(himBirthParticles, delta);
+            updateParticleSystem(herBirthParticles, delta);
+            updateParticleSystem(mergeParticles, delta);
+
             // Rotate background stars
             starMesh.rotation.y += 0.0005;
             starMesh.rotation.x += 0.0002;
